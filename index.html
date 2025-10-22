@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nairobi AI Pollution Monitor</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #2563eb;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --dark: #1e293b;
+            --light: #f8fafc;
+            --gray: #64748b;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: var(--dark);
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1.5rem 2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--primary), #7c3aed);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+
+        .logo h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--dark);
+        }
+
+        .auth-btn {
+            padding: 0.625rem 1.5rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .auth-btn:hover {
+            background: #1d4ed8;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .alert-banner {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            display: none;
+            align-items: center;
+            gap: 1rem;
+            animation: slideDown 0.5s ease;
+        }
+
+        .alert-banner.show {
+            display: flex;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.15);
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .metric-title {
+            font-size: 0.875rem;
+            color: var(--gray);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-status {
+            font-size: 0.875rem;
+            font-weight: 600;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        .status-good { background: #d1fae5; color: #065f46; }
+        .status-moderate { background: #fef3c7; color: #92400e; }
+        .status-unhealthy { background: #fee2e2; color: #991b1b; }
+        .status-hazardous { background: #fecaca; color: #7f1d1d; }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--dark);
+        }
+
+        #map {
+            height: 500px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .chart-container {
+            height: 400px;
+            position: relative;
+        }
+
+        .prediction-section {
+            grid-column: 1 / -1;
+        }
+
+        .prediction-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .prediction-card {
+            background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
+            padding: 1.5rem;
+            border-radius: 12px;
+            border-left: 4px solid var(--primary);
+        }
+
+        .prediction-time {
+            font-size: 0.875rem;
+            color: var(--gray);
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .prediction-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 300px;
+            color: var(--gray);
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin-right: 1rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .feedback-form {
+            background: white;
+            padding: 2rem;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .submit-btn {
+            padding: 0.875rem 2rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+        }
+
+        .submit-btn:hover {
+            background: #1d4ed8;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+        }
+
+        .footer {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 2rem;
+            text-align: center;
+            color: var(--gray);
+            margin-top: 3rem;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .header-content {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .logo {
+                flex-direction: column;
+            }
+
+            .metric-value {
+                font-size: 2rem;
+            }
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--success);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            display: none;
+            animation: slideIn 0.3s ease;
+            z-index: 2000;
+        }
+
+        .toast.show {
+            display: block;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .sensor-status {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .sensor-item {
+            background: #f8fafc;
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .sensor-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 0.5rem;
+            animation: pulse 2s infinite;
+        }
+
+        .sensor-active { background: var(--success); }
+        .sensor-inactive { background: var(--gray); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">🌍</div>
+                <div>
+                    <h1>Nairobi Air Quality Monitor</h1>
+                    <p style="font-size: 0.875rem; color: var(--gray);">AI-Powered Environmental Intelligence</p>
+                </div>
+            </div>
+            <button class="auth-btn" onclick="showAuthModal()">Official Login</button>
+        </div>
+    </header>
+
+    <div class="alert-banner" id="alertBanner">
+        <span style="font-size: 1.5rem;">⚠️</span>
+        <div>
+            <strong>High Pollution Alert!</strong>
+            <p style="margin-top: 0.25rem; opacity: 0.9;">Air quality in CBD area is unhealthy. Sensitive groups should limit outdoor activity.</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="dashboard-grid">
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="metric-title">Air Quality Index</span>
+                    <span style="font-size: 1.5rem;">💨</span>
+                </div>
+                <div class="metric-value" id="aqiValue">--</div>
+                <span class="metric-status" id="aqiStatus">Loading...</span>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="metric-title">PM2.5 Level</span>
+                    <span style="font-size: 1.5rem;">🔬</span>
+                </div>
+                <div class="metric-value" id="pm25Value">--</div>
+                <span class="metric-status">μg/m³</span>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="metric-title">CO₂ Level</span>
+                    <span style="font-size: 1.5rem;">🏭</span>
+                </div>
+                <div class="metric-value" id="co2Value">--</div>
+                <span class="metric-status">ppm</span>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="metric-title">Active Sensors</span>
+                    <span style="font-size: 1.5rem;">📡</span>
+                </div>
+                <div class="metric-value" id="sensorCount">--</div>
+                <span class="metric-status status-good">All Operational</span>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="card">
+                <h2 class="card-title">Pollution Hotspot Map</h2>
+                <div id="map"></div>
+            </div>
+
+            <div class="card">
+                <h2 class="card-title">24-Hour Trend Analysis</h2>
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card prediction-section">
+            <h2 class="card-title">AI Pollution Predictions (Next 24 Hours)</h2>
+            <div class="prediction-grid">
+                <div class="prediction-card">
+                    <div class="prediction-time">In 6 Hours</div>
+                    <div class="prediction-value" id="pred6h">--</div>
+                    <div style="font-size: 0.75rem; color: var(--gray); margin-top: 0.5rem;">AQI Forecast</div>
+                </div>
+                <div class="prediction-card">
+                    <div class="prediction-time">In 12 Hours</div>
+                    <div class="prediction-value" id="pred12h">--</div>
+                    <div style="font-size: 0.75rem; color: var(--gray); margin-top: 0.5rem;">AQI Forecast</div>
+                </div>
+                <div class="prediction-card">
+                    <div class="prediction-time">In 18 Hours</div>
+                    <div class="prediction-value" id="pred18h">--</div>
+                    <div style="font-size: 0.75rem; color: var(--gray); margin-top: 0.5rem;">AQI Forecast</div>
+                </div>
+                <div class="prediction-card">
+                    <div class="prediction-time">In 24 Hours</div>
+                    <div class="prediction-value" id="pred24h">--</div>
+                    <div style="font-size: 0.75rem; color: var(--gray); margin-top: 0.5rem;">AQI Forecast</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="feedback-form">
+            <h2 class="card-title">Report Environmental Concern</h2>
+            <form id="feedbackForm" onsubmit="submitFeedback(event)">
+                <div class="form-group">
+                    <label for="location">Location</label>
+                    <input type="text" id="location" placeholder="e.g., Westlands, CBD, Eastleigh" required>
+                </div>
+                <div class="form-group">
+                    <label for="concern">Type of Concern</label>
+                    <select id="concern" required>
+                        <option value="">Select concern type</option>
+                        <option value="smoke">Industrial Smoke</option>
+                        <option value="dust">Dust Pollution</option>
+                        <option value="odor">Strong Odor</option>
+                        <option value="burning">Open Burning</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="description">Description</label>
+                    <textarea id="description" rows="4" placeholder="Please describe what you observed..." required></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="email">Email (for updates)</label>
+                    <input type="email" id="email" placeholder="your.email@example.com">
+                </div>
+                <button type="submit" class="submit-btn">Submit Report</button>
+            </form>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>&copy; 2025 Nairobi Environmental Monitoring Initiative | Powered by AI</p>
+        <p style="margin-top: 0.5rem; font-size: 0.875rem;">Data updated every 15 minutes | Last update: <span id="lastUpdate">--</span></p>
+    </footer>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.js"></script>
+    <script>
+        // Simulated sensor locations in Nairobi
+        const sensorLocations = [
+            { name: "CBD Central", lat: -1.2864, lng: 36.8172, aqi: 145 },
+            { name: "Westlands", lat: -1.2676, lng: 36.8070, aqi: 78 },
+            { name: "Eastleigh", lat: -1.2833, lng: 36.8500, aqi: 132 },
+            { name: "Karen", lat: -1.3197, lng: 36.7075, aqi: 45 },
+            { name: "Kilimani", lat: -1.2921, lng: 36.7833, aqi: 89 },
+            { name: "Industrial Area", lat: -1.3167, lng: 36.8500, aqi: 168 },
+            { name: "Parklands", lat: -1.2643, lng: 36.8233, aqi: 95 },
+            { name: "Kasarani", lat: -1.2167, lng: 36.9000, aqi: 112 }
+        ];
+
+        // Initialize map
+        const map = L.map('map').setView([-1.2864, 36.8172], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Add markers with color coding
+        function getMarkerColor(aqi) {
+            if (aqi <= 50) return '#10b981';
+            if (aqi <= 100) return '#f59e0b';
+            if (aqi <= 150) return '#ef4444';
+            return '#7f1d1d';
+        }
+
+        sensorLocations.forEach(sensor => {
+            const color = getMarkerColor(sensor.aqi);
+            const marker = L.circleMarker([sensor.lat, sensor.lng], {
+                radius: 12,
+                fillColor: color,
+                color: '#fff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.8
+            }).addTo(map);
+
+            marker.bindPopup(`
+                <strong>${sensor.name}</strong><br>
+                AQI: ${sensor.aqi}<br>
+                Status: ${getAQIStatus(sensor.aqi)}
+            `);
+        });
+
+        // Get AQI status
+        function getAQIStatus(aqi) {
+            if (aqi <= 50) return 'Good';
+            if (aqi <= 100) return 'Moderate';
+            if (aqi <= 150) return 'Unhealthy for Sensitive Groups';
+            if (aqi <= 200) return 'Unhealthy';
+            return 'Hazardous';
+        }
+
+        // Update dashboard metrics
+        function updateMetrics() {
+            const currentAQI = 128;
+            const pm25 = 45.3;
+            const co2 = 412;
+            
+            document.getElementById('aqiValue').textContent = currentAQI;
+            document.getElementById('pm25Value').textContent = pm25.toFixed(1);
+            document.getElementById('co2Value').textContent = co2;
+            document.getElementById('sensorCount').textContent = sensorLocations.length + '/8';
+
+            const statusEl = document.getElementById('aqiStatus');
+            const status = getAQIStatus(currentAQI);
+            statusEl.textContent = status;
+            
+            if (currentAQI <= 50) statusEl.className = 'metric-status status-good';
+            else if (currentAQI <= 100) statusEl.className = 'metric-status status-moderate';
+            else if (currentAQI <= 150) statusEl.className = 'metric-status status-unhealthy';
+            else statusEl.className = 'metric-status status-hazardous';
+
+            // Show alert if AQI is high
+            if (currentAQI > 100) {
+                document.getElementById('alertBanner').classList.add('show');
+            }
+
+            // Update predictions
+            document.getElementById('pred6h').textContent = Math.round(currentAQI * 0.95);
+            document.getElementById('pred12h').textContent = Math.round(currentAQI * 0.88);
+            document.getElementById('pred18h').textContent = Math.round(currentAQI * 0.82);
+            document.getElementById('pred24h').textContent = Math.round(currentAQI * 0.75);
+
+            // Update timestamp
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+        }
+
+        // Initialize chart
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        const hours = [];
+        const aqiData = [];
+        
+        for (let i = 23; i >= 0; i--) {
+            const date = new Date();
+            date.setHours(date.getHours() - i);
+            hours.push(date.getHours() + ':00');
+            aqiData.push(Math.round(80 + Math.random() * 70 + Math.sin(i / 4) * 30));
+        }
+
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: hours,
+                datasets: [{
+                    label: 'Air Quality Index',
+                    data: aqiData,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 3,
+                    pointHoverRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        min: 0,
+                        max: 200,
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+        // Form submission
+        function submitFeedback(e) {
+            e.preventDefault();
+            
+            const formData = {
+                location: document.getElementById('location').value,
+                concern: document.getElementById('concern').value,
+                description: document.getElementById('description').value,
+                email: document.getElementById('email').value,
+                timestamp: new Date().toISOString()
+            };
+
+            console.log('Report submitted:', formData);
+            
+            showToast('Report submitted successfully! We will investigate this concern.');
+            document.getElementById('feedbackForm').reset();
+        }
+
+        // Show toast notification
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 4000);
+        }
+
+        // Auth modal (placeholder)
+        function showAuthModal() {
+            alert('Authentication system: This would connect to a secure backend authentication service for environmental officials to access sensor management and reporting tools.');
+        }
+
+        // Initialize dashboard
+        updateMetrics();
+
+        // Simulate real-time updates every 30 seconds
+        setInterval(() => {
+            updateMetrics();
+            
+            // Update chart with new data point
+            const newAQI = Math.round(80 + Math.random() * 70);
+            chart.data.labels.push(new Date().getHours() + ':' + new Date().getMinutes());
+            chart.data.datasets[0].data.push(newAQI);
+            
+            if (chart.data.labels.length > 24) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+            }
+            
+            chart.update();
+        }, 30000);
+    </script>
+</body>
+</html>

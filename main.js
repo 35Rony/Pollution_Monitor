@@ -1,3 +1,30 @@
+// API Configuration
+const API_BASE_URL = 'http://localhost:5000/api';
+let authToken = null;
+
+// Helper function for API calls
+async function apiCall(endpoint, options = {}) {
+    const url = `${API_BASE_URL}${endpoint}`;
+    const headers = {
+        'Content-Type': 'application/json',
+        ...options.headers
+    };
+    
+    if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+    }
+    
+    try {
+        const response = await fetch(url, { ...options, headers });
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return await response.json();
+    } catch (error) {
+        console.error('API call failed:', error);
+        throw error;
+    }
+}
 // Simulated sensor locations in Nairobi
 const sensorLocations = [
     { name: "CBD Central", lat: -1.2864, lng: 36.8172, aqi: 145 },
@@ -141,21 +168,27 @@ const chart = new Chart(ctx, {
 });
 
 // Form submission
-function submitFeedback(e) {
+async function submitFeedback(e) {
     e.preventDefault();
     
     const formData = {
         location: document.getElementById('location').value,
-        concern: document.getElementById('concern').value,
+        concern_type: document.getElementById('concern').value,
         description: document.getElementById('description').value,
-        email: document.getElementById('email').value,
-        timestamp: new Date().toISOString()
+        email: document.getElementById('email').value
     };
 
-    console.log('Report submitted:', formData);
-    
-    showToast('Report submitted successfully! We will investigate this concern.');
-    document.getElementById('feedbackForm').reset();
+    try {
+        const result = await apiCall('/reports', {
+            method: 'POST',
+            body: JSON.stringify(formData)
+        });
+        
+        showToast('Report submitted successfully! Reference ID: ' + result.report_id);
+        document.getElementById('feedbackForm').reset();
+    } catch (error) {
+        showToast('Error submitting report. Please try again.');
+    }
 }
 
 // Show toast notification
